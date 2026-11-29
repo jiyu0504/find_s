@@ -259,7 +259,7 @@ function departmentDetail(d) {
 
   const toolsSection = tools.length ? `
     <section class="section tools">
-      <h2>Knowledge and Skills</h2>
+      <h2>TOOLS</h2>
       ${tools.length ? `<div class="tool-grid" data-count="${tools.length}">
         ${tools.map(([name, desc], i) => `
           <article class="tool-card">
@@ -739,4 +739,84 @@ document.addEventListener("keydown", (e) => {
     if (!waiting) { waiting = true; requestAnimationFrame(update); }
   }, { passive: true });
   update();
+})();
+
+
+/* 10. 입시결과: 마우스로 끌어서 넘기기 (PC) --------------------------------- */
+// 터치(모바일)와 트랙패드는 브라우저 기본 스와이프를 그대로 쓰고, 마우스 드래그만 추가합니다.
+(function dragToSlide() {
+  const track = $(".admission-track");
+  if (!track) return;
+
+  const FLICK_SPEED = 0.5;  // px/ms: 이 속도보다 빠르게 휙 넘기면 한 장 넘김
+  const FLICK_MIN = 30;     // px: 이만큼은 움직여야 "넘김"으로 인정
+  let dragging = false;
+  let startX = 0, startLeft = 0, startIndex = 0, moved = 0;
+  let lastX = 0, lastTime = 0, speed = 0, settleTimer = 0;
+
+  const cards = () => [...track.querySelectorAll(".admission-card")];
+
+  // 카드 가운데가 트랙 안(스크롤 포함) 어디에 있는지
+  const centerOf = (card) => {
+    const c = card.getBoundingClientRect();
+    const t = track.getBoundingClientRect();
+    return c.left - t.left + track.scrollLeft + c.width / 2;
+  };
+
+  // 화면 가운데에 가장 가까운 카드 번호
+  function nearestIndex() {
+    const middle = track.scrollLeft + track.clientWidth / 2;
+    let best = 0, bestGap = Infinity;
+    cards().forEach((card, i) => {
+      const gap = Math.abs(centerOf(card) - middle);
+      if (gap < bestGap) { best = i; bestGap = gap; }
+    });
+    return best;
+  }
+
+  track.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    clearTimeout(settleTimer);
+    track.classList.remove("is-settling");
+    track.classList.add("is-dragging");
+    track.setPointerCapture(e.pointerId); // 칸 밖으로 나가도 계속 끌림
+    dragging = true;
+    moved = 0; speed = 0;
+    startX = lastX = e.clientX;
+    startLeft = track.scrollLeft;
+    startIndex = nearestIndex();
+    lastTime = performance.now();
+  });
+
+  track.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - startX;
+    moved = Math.max(moved, Math.abs(dx));
+    track.scrollLeft = startLeft - dx;
+
+    const now = performance.now();
+    speed = (e.clientX - lastX) / (now - lastTime || 1);
+    lastX = e.clientX;
+    lastTime = now;
+  });
+
+  function release() {
+    if (!dragging) return;
+    dragging = false;
+
+    // 휙 넘겼으면 한 장, 천천히 놓았으면 가장 가까운 카드로
+    let index = nearestIndex();
+    if (moved > FLICK_MIN && Math.abs(speed) > FLICK_SPEED) {
+      index = startIndex + (speed < 0 ? 1 : -1);
+      index = Math.max(0, Math.min(cards().length - 1, index));
+    }
+
+    track.classList.remove("is-dragging");
+    track.classList.add("is-settling"); // 이동하는 동안은 스냅을 꺼 둠
+    track.scrollTo({ left: centerOf(cards()[index]) - track.clientWidth / 2, behavior: "smooth" });
+    settleTimer = setTimeout(() => track.classList.remove("is-settling"), 500);
+  }
+
+  track.addEventListener("pointerup", release);
+  track.addEventListener("pointercancel", release);
 })();

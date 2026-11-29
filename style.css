@@ -381,6 +381,21 @@ a {
   display: none;
 }
 
+/* PC: 마우스로 끌어서 넘기기 (app.js "10. 입시결과 드래그") */
+.admission-track {
+  cursor: grab;
+}
+
+.admission-track.is-dragging,
+.admission-track.is-settling {
+  scroll-snap-type: none; /* 끄는 동안·멈추는 동안은 자석(스냅)을 꺼서 부드럽게 */
+}
+
+.admission-track.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
 .admission-card {
   flex: 0 0 var(--card-w);
   height: var(--card-h);
