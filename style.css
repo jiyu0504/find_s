@@ -589,6 +589,7 @@ a {
 }
 
 .arrow {
+  opacity: 0.5;
   border: 0;
   background: var(--color-text);
   color: var(--color-bg);
