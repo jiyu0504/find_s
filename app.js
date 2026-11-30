@@ -242,20 +242,33 @@ function departmentDetail(d) {
 
   // 입시: 비어 있으면 "자료 준비 중" 5칸, 값이 있으면 SITE.입시라벨 순서대로 라벨을 붙임
   const hasAdmission = Boolean(d.입시 && d.입시.length);
-  const lines = hasAdmission ? d.입시 : SITE.입시라벨.map(() => "자료 준비 중");
-  const admission = lines.map((line, i) => {
-    const [ownLabel, value] = splitPair(line);
-    const label = ownLabel || SITE.입시라벨[i] || "";
-    // 값에 | 가 있으면 앞은 큰 글씨, 뒤는 작은 글씨 (예: "28.86 | 222점")
-    const [main, ...rest] = value.split("|").map((t) => t.trim());
-    const sub = rest.join(" | ");
-    // 라벨이 "2026 정시" 처럼 띄어쓰기가 있으면 연도(작게) + 전형(크게)로 나눠서 표시
-    const [year, ...term] = label.split(" ");
-    const labelHtml = term.length
-      ? `<small>${esc(year)}</small><b>${esc(term.join(" "))}</b>`
-      : `<b>${esc(label)}</b>`;
-    return `<article class="admission-card${hasAdmission ? "" : " is-empty"}">${labelHtml}<strong>${esc(main)}</strong>${sub ? `<span class="admission-sub">${esc(sub)}</span>` : ""}</article>`;
-  }).join("");
+const lines = hasAdmission ? d.입시 : SITE.입시라벨.map(() => "자료 준비 중");
+
+// 2번째 문자열에 붙일 문구
+const TARGET_TEXT = " : 1"; 
+
+const admission = lines.map((line, i) => {
+  const [ownLabel, value] = splitPair(line);
+  const label = ownLabel || SITE.입시라벨[i] || ""; 
+
+  // 1. | 기준으로 전체 문자열을 배열로 쪼갭니다. (예: ["main", "sub1", "sub2"])
+  const parts = value.split("|").map((t) => t.trim());
+  
+  // 2. 문자열이 3개 이상 있고 2번째 값(인덱스 1)이 존재할 때 뒤에 문구 추가
+  if (parts.length >= 3 && parts[1]) {
+    parts[1] = `${parts[1]}${TARGET_TEXT}`;
+  }
+
+  // 3. 다시 첫 번째는 main으로, 나머지는 원래대로 sub로 합쳐줍니다.
+  const [main, ...rest] = parts;
+  const sub = rest.join(" | ");
+
+  const [year, ...term] = label.split(" ");
+  const labelHtml = term.length ? `<small>${esc(year)}</small><b>${esc(term.join(" "))}</b>` : `<b>${esc(label)}</b>`;
+
+  return `<article class="admission-card${hasAdmission ? "" : " is-empty"}">${labelHtml}<strong>${esc(main)}</strong>${sub ? `<span class="admission-sub">${esc(sub)}</span>` : ""}</article>`;
+}).join("");
+
 
   const toolsSection = tools.length ? `
     <section class="section tools">
