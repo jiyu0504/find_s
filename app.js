@@ -76,63 +76,6 @@ const isReady = (d) => Boolean(String(d.소개 ?? "").trim());
 
 const findDept = (id) => DEPARTMENTS.find((d) => d.id === id);
 
-(function dragDepartments() {
-  const track = document.querySelector(".department-track");
-  if (!track) return;
-
-  let dragging = false;
-  let startX = 0;
-  let startLeft = 0;
-  let moved = false;
-  let blockClick = false;
-
-  track.addEventListener("pointerdown", (e) => {
-    if (e.pointerType !== "mouse" || e.button !== 0) return;
-
-    dragging = true;
-    moved = false;
-    startX = e.clientX;
-    startLeft = track.scrollLeft;
-
-    track.setPointerCapture(e.pointerId);
-  });
-
-  track.addEventListener("pointermove", (e) => {
-    if (!dragging) return;
-
-    const dx = e.clientX - startX;
-
-    if (Math.abs(dx) > 5) moved = true;
-
-    if (moved) {
-      track.scrollLeft = startLeft - dx;
-    }
-  });
-
-  function release() {
-    if (!dragging) return;
-
-    dragging = false;
-
-    if (moved) {
-      blockClick = true;
-      setTimeout(() => {
-        blockClick = false;
-      }, 0);
-    }
-  }
-
-  track.addEventListener("pointerup", release);
-  track.addEventListener("pointercancel", release);
-
-  track.addEventListener("click", (e) => {
-    if (blockClick) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  }, true);
-})();
-
 // data.js 를 쓰다 생기기 쉬운 실수를 콘솔(F12)에 알려줍니다
 function checkData() {
   const seen = new Set();
@@ -316,7 +259,7 @@ function departmentDetail(d) {
 
   const toolsSection = tools.length ? `
     <section class="section tools">
-      <h2>TOOLS & KNOWLEDGE</h2>
+      <h2>TOOLS</h2>
       ${tools.length ? `<div class="tool-grid" data-count="${tools.length}">
         ${tools.map(([name, desc], i) => `
           <article class="tool-card">
@@ -799,33 +742,34 @@ document.addEventListener("keydown", (e) => {
 })();
 
 
-/* 10. 입시결과: 마우스로 끌어서 넘기기 (PC) --------------------------------- */
+/* 10. 카드 목록: 마우스로 끌어서 넘기기 (PC) -------------------------------- */
 // 터치(모바일)와 트랙패드는 브라우저 기본 스와이프를 그대로 쓰고, 마우스 드래그만 추가합니다.
-(function dragToSlide() {
-  const track = $(".admission-track");
-  if (!track) return;
-
+//   track        : 옆으로 스크롤되는 줄
+//   cardSelector : 그 안의 카드
+//   anchor       : 멈출 자리 — "center"(카드를 가운데에) 또는 "start"(카드를 왼쪽 끝에)
+function dragToSlide(track, cardSelector, anchor) {
   const FLICK_SPEED = 0.5;  // px/ms: 이 속도보다 빠르게 휙 넘기면 한 장 넘김
   const FLICK_MIN = 30;     // px: 이만큼은 움직여야 "넘김"으로 인정
-  let dragging = false;
+  const DRAG_START = 5;     // px: 이보다 적게 움직이고 떼면 그냥 클릭으로 처리 (링크 카드용)
+
+  let pressed = false, dragging = false;
   let startX = 0, startLeft = 0, startIndex = 0, moved = 0;
-  let lastX = 0, lastTime = 0, speed = 0, settleTimer = 0;
+  let lastX = 0, lastTime = 0, speed = 0, settleTimer = 0, lastDragEnd = 0;
 
-  const cards = () => [...track.querySelectorAll(".admission-card")];
+  const cards = () => [...track.querySelectorAll(cardSelector)];
 
-  // 카드 가운데가 트랙 안(스크롤 포함) 어디에 있는지
-  const centerOf = (card) => {
-    const c = card.getBoundingClientRect();
-    const t = track.getBoundingClientRect();
-    return c.left - t.left + track.scrollLeft + c.width / 2;
-  };
+  // 카드의 왼쪽 끝이 스크롤 내용 안에서 어디에 있는지
+  const contentX = (card) => card.getBoundingClientRect().left - track.getBoundingClientRect().left + track.scrollLeft;
 
-  // 화면 가운데에 가장 가까운 카드 번호
+  // 그 카드에서 멈추려면 스크롤을 얼마로 맞춰야 하는지
+  const targetOf = (card) =>
+    anchor === "center" ? contentX(card) + card.offsetWidth / 2 - track.clientWidth / 2 : contentX(card);
+
+  // 지금 위치에서 가장 가까운 카드 번호
   function nearestIndex() {
-    const middle = track.scrollLeft + track.clientWidth / 2;
     let best = 0, bestGap = Infinity;
     cards().forEach((card, i) => {
-      const gap = Math.abs(centerOf(card) - middle);
+      const gap = Math.abs(targetOf(card) - track.scrollLeft);
       if (gap < bestGap) { best = i; bestGap = gap; }
     });
     return best;
@@ -835,10 +779,10 @@ document.addEventListener("keydown", (e) => {
     if (e.pointerType !== "mouse" || e.button !== 0) return;
     clearTimeout(settleTimer);
     track.classList.remove("is-settling");
-    track.classList.add("is-dragging");
-    track.setPointerCapture(e.pointerId); // 칸 밖으로 나가도 계속 끌림
-    dragging = true;
-    moved = 0; speed = 0;
+    pressed = true;
+    dragging = false;
+    moved = 0;
+    speed = 0;
     startX = lastX = e.clientX;
     startLeft = track.scrollLeft;
     startIndex = nearestIndex();
@@ -846,11 +790,18 @@ document.addEventListener("keydown", (e) => {
   });
 
   track.addEventListener("pointermove", (e) => {
-    if (!dragging) return;
+    if (!pressed) return;
     const dx = e.clientX - startX;
     moved = Math.max(moved, Math.abs(dx));
-    track.scrollLeft = startLeft - dx;
 
+    if (!dragging) {
+      if (moved < DRAG_START) return; // 아직은 클릭일 수 있음
+      dragging = true;
+      track.classList.add("is-dragging");
+      track.setPointerCapture(e.pointerId); // 줄 밖으로 나가도 계속 끌림
+    }
+
+    track.scrollLeft = startLeft - dx;
     const now = performance.now();
     speed = (e.clientX - lastX) / (now - lastTime || 1);
     lastX = e.clientX;
@@ -858,22 +809,41 @@ document.addEventListener("keydown", (e) => {
   });
 
   function release() {
-    if (!dragging) return;
+    if (!pressed) return;
+    pressed = false;
+    if (!dragging) return; // 끌지 않았으면 일반 클릭
     dragging = false;
+    lastDragEnd = performance.now();
 
     // 휙 넘겼으면 한 장, 천천히 놓았으면 가장 가까운 카드로
     let index = nearestIndex();
     if (moved > FLICK_MIN && Math.abs(speed) > FLICK_SPEED) {
-      index = startIndex + (speed < 0 ? 1 : -1);
-      index = Math.max(0, Math.min(cards().length - 1, index));
+      index = Math.max(0, Math.min(cards().length - 1, startIndex + (speed < 0 ? 1 : -1)));
     }
 
     track.classList.remove("is-dragging");
     track.classList.add("is-settling"); // 이동하는 동안은 스냅을 꺼 둠
-    track.scrollTo({ left: centerOf(cards()[index]) - track.clientWidth / 2, behavior: "smooth" });
+    track.scrollTo({ left: targetOf(cards()[index]), behavior: "smooth" });
     settleTimer = setTimeout(() => track.classList.remove("is-settling"), 500);
   }
 
   track.addEventListener("pointerup", release);
   track.addEventListener("pointercancel", release);
-})();
+
+  // 끌고 난 직후에는 카드(링크)가 눌려서 페이지가 이동하지 않게 막음
+  track.addEventListener("click", (e) => {
+    if (moved >= DRAG_START && performance.now() - lastDragEnd < 300) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
+  // 브라우저 기본 "링크·이미지 끌어다 놓기" 동작 끄기
+  track.addEventListener("dragstart", (e) => e.preventDefault());
+}
+
+const admissionTrack = $(".admission-track");   // 학과 상세의 입시결과
+if (admissionTrack) dragToSlide(admissionTrack, ".admission-card", "center");
+
+const departmentTrack = $(".department-track"); // 학과·취업 선택 페이지의 카드 줄
+if (departmentTrack) dragToSlide(departmentTrack, ".dept-card", "start");

@@ -381,19 +381,28 @@ a {
   display: none;
 }
 
-/* PC: 마우스로 끌어서 넘기기 (app.js "10. 입시결과 드래그") */
-.admission-track {
+/* PC: 마우스로 끌어서 넘기기 (입시결과 줄 + 학과 선택 카드 줄 공통, app.js "10. 카드 목록 드래그") */
+.admission-track,
+.department-track {
   cursor: grab;
 }
 
 .admission-track.is-dragging,
-.admission-track.is-settling {
+.admission-track.is-settling,
+.department-track.is-dragging,
+.department-track.is-settling {
   scroll-snap-type: none; /* 끄는 동안·멈추는 동안은 자석(스냅)을 꺼서 부드럽게 */
 }
 
-.admission-track.is-dragging {
+.admission-track.is-dragging,
+.department-track.is-dragging {
   cursor: grabbing;
   user-select: none;
+}
+
+/* 끄는 중에는 카드 위 마우스 효과(확대)를 잠시 꺼서 덜 어지럽게 */
+.department-track.is-dragging .dept-card img {
+  transform: none;
 }
 
 .admission-card {
@@ -589,7 +598,6 @@ a {
 }
 
 .arrow {
-  opacity: 0.5;
   border: 0;
   background: var(--color-text);
   color: var(--color-bg);
