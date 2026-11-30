@@ -76,6 +76,63 @@ const isReady = (d) => Boolean(String(d.소개 ?? "").trim());
 
 const findDept = (id) => DEPARTMENTS.find((d) => d.id === id);
 
+(function dragDepartments() {
+  const track = document.querySelector(".department-track");
+  if (!track) return;
+
+  let dragging = false;
+  let startX = 0;
+  let startLeft = 0;
+  let moved = false;
+  let blockClick = false;
+
+  track.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+
+    dragging = true;
+    moved = false;
+    startX = e.clientX;
+    startLeft = track.scrollLeft;
+
+    track.setPointerCapture(e.pointerId);
+  });
+
+  track.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+
+    const dx = e.clientX - startX;
+
+    if (Math.abs(dx) > 5) moved = true;
+
+    if (moved) {
+      track.scrollLeft = startLeft - dx;
+    }
+  });
+
+  function release() {
+    if (!dragging) return;
+
+    dragging = false;
+
+    if (moved) {
+      blockClick = true;
+      setTimeout(() => {
+        blockClick = false;
+      }, 0);
+    }
+  }
+
+  track.addEventListener("pointerup", release);
+  track.addEventListener("pointercancel", release);
+
+  track.addEventListener("click", (e) => {
+    if (blockClick) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+})();
+
 // data.js 를 쓰다 생기기 쉬운 실수를 콘솔(F12)에 알려줍니다
 function checkData() {
   const seen = new Set();
